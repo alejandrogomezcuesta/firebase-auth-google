@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Web de Prueba con Firebase (Google)</title>
+    <style>
+        body { font-family: Arial, sans-serif; max-width: 500px; margin: 40px auto; padding: 20px; }
+        .form-group { margin-bottom: 15px; }
+        input { width: 100%; padding: 8px; margin-top: 5px; box-sizing: border-box; }
+        button { padding: 10px 15px; color: white; border: none; cursor: pointer; margin-top: 5px; }
+        .btn-blue { background-color: #007bff; }
+        .btn-google { background-color: #4285F4; font-weight: bold; }
+        .btn-red { background-color: #dc3545; }
+        .hidden { display: none; }
+        .box { border: 1px solid #ccc; padding: 20px; border-radius: 5px; margin-top: 20px; }
+    </style>
+</head>
+<body>
+
+    <h1>Mi Web de Prueba (Google)</h1>
+
+    <div id="auth-section" class="box">
+        <h2>Acceso a la plataforma</h2>
+        <p>Para ingresar o registrarte, utiliza tu cuenta de Google:</p>
+        <button id="btn-google-login" class="btn-google">🌐 Iniciar sesión con Google</button>
+    </div>
+
+    <div id="profile-section" class="box hidden">
+        <h2>Tu Perfil</h2>
+        <p><strong>UID:</strong> <span id="user-uid"></span></p>
+        <p><strong>Email:</strong> <span id="user-email"></span></p>
+        
+        <div class="form-group">
+            <label>Nombre de Usuario:</label>
+            <input type="text" id="username" placeholder="Tu apodo o nombre">
+        </div>
+        <button id="btn-save-profile" class="btn-blue">Guardar Perfil</button>
+        <hr>
+        <button id="btn-logout" class="btn-red">Cerrar Sesión</button>
+    </div>
+
+    <script type="module">
+        // 1. CAMBIO: Se importa GoogleAuthProvider y signInWithPopup
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+        import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
+        import { getFirestore, doc, setDoc, getDoc } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+
+        // REEMPLAZA ESTOS DATOS CON LOS DE TU PROYECTO DE FIREBASE
+        const firebaseConfig = {
+            apiKey: "AIzaSyBRmd8xFUOC7u6q-pNqk1nSD_1-z-gxzcU",
+            authDomain: "fir-auth-1615c.firebaseapp.com",
+            projectId: "fir-auth-1615c",
+            storageBucket: "fir-auth-1615c.firebasestorage.app",
+            messagingSenderId: "556689675503",
+            appId: "1:556689675503:web:19c325ac4e230a3ac6371a"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+        
+        // 2. CAMBIO: Inicializar el proveedor de Google
+        const provider = new GoogleAuthProvider();
+
+        const authSection = document.getElementById('auth-section');
+        const profileSection = document.getElementById('profile-section');
+        const usernameInput = document.getElementById('username');
+        const userUidSpan = document.getElementById('user-uid');
+        const userEmailSpan = document.getElementById('user-email');
+
+        // 3. CAMBIO: Nueva lógica para iniciar sesión / registrarse con ventana emergente
+        document.getElementById('btn-google-login').addEventListener('click', async () => {
+            try {
+                await signInWithPopup(auth, provider);
+                // Si el usuario es nuevo, Firebase Auth lo registra automáticamente.
+                // Si ya existía, simplemente inicia sesión.
+            } catch (error) {
+                alert("Error al conectar con Google: " + error.message);
+            }
+        });
+
+        // Cerrar sesión (IGUAL QUE ANTES)
+        document.getElementById('btn-logout').addEventListener('click', async () => {
+            try {
+                await signOut(auth);
+                alert("Sesión cerrada");
+            } catch (error) {
+                console.error(error);
+            }
+        });
+
+        // Observador del estado (IGUAL QUE ANTES)
+        onAuthStateChanged(auth, async (user) => {
+            if (user) {
+                authSection.classList.add('hidden');
+                profileSection.classList.remove('hidden');
+                userUidSpan.innerText = user.uid;
+                userEmailSpan.innerText = user.email;
+
+                const docRef = doc(db, "usuarios", user.uid);
+                const docSnap = await getDoc(docRef);
+                if (docSnap.exists()) {
+                    usernameInput.value = docSnap.data().username;
+                } else {
+                    usernameInput.value = "";
+                }
+            } else {
+                authSection.classList.remove('hidden');
+                profileSection.classList.add('hidden');
+            }
+        });
+
+        // Guardar perfil en Firestore (IGUAL QUE ANTES)
+        document.getElementById('btn-save-profile').addEventListener('click', async () => {
+            const currentUser = auth.currentUser;
+            if (currentUser) {
+                try {
+                    await setDoc(doc(db, "usuarios", currentUser.uid), {
+                        username: usernameInput.value,
+                        email: currentUser.email
+                    });
+                    alert("¡Perfil guardado correctamente!");
+                } catch (error) {
+                    alert("Error al guardar: " + error.message);
+                }
+            }
+        });
+    </script>
+</body>
+</html>
